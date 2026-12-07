@@ -2,9 +2,10 @@
  * 调用 OpenAI 兼容的流式对话接口（v1/chat/completions），
  * 逐段解析 SSE 并通过 onDelta 回调返回已累积的回复文本。
  *
+ * 密钥由代理层统一注入，前端不再携带 Authorization 头。
+ *
  * @param {Object} options
  * @param {string} options.baseUrl   API 基础地址，需以 "/" 结尾
- * @param {string} options.apiKey    API 密钥
  * @param {string} options.model     模型 ID
  * @param {Array<{role: string, content: string}>} options.messages 完整消息列表
  * @param {AbortSignal} [options.signal] 用于中断请求
@@ -13,7 +14,6 @@
  */
 export const streamChatCompletion = async ({
   baseUrl,
-  apiKey,
   model,
   messages,
   signal,
@@ -23,7 +23,6 @@ export const streamChatCompletion = async ({
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Authorization": `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
       model,

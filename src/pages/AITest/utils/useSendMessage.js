@@ -2,7 +2,6 @@ import { useCallback, useRef } from "react";
 import { message } from "antd";
 import { isImageModel, generateImages } from "./imageGeneration";
 import { streamChatCompletion } from "./chatCompletion";
-import { PRESET_PROMPTS } from "./constants";
 
 /**
  * 发送消息的通用逻辑（生图 / 流式对话共用）。
@@ -10,15 +9,13 @@ import { PRESET_PROMPTS } from "./constants";
  * @param {Object} options
  * @param {string} options.inputValue        当前输入框内容
  * @param {Array}  options.attachments       待发送附件
- * @param {Object} options.selectedApi       当前 API 配置 { value, apiKey }
+ * @param {Object} options.selectedApi       当前 API 配置 { value }
  * @param {string} options.selectedModel     当前模型 ID
- * @param {string} options.selectedMode      当前模式 key
- * @param {boolean} options.isLocalMode      是否本地电脑模式
- * @param {string|null} options.activePreset 当前激活的预设模式 key
+ * @param {string} options.sessionType       当前会话类型 "chat" | "image"
  * @param {Array}  options.messages          当前消息列表
+ * @param {number} options.imageRetryCount   生图最大尝试次数
  * @param {Function} options.setInputValue
  * @param {Function} options.setAttachments
- * @param {Function} options.setActivePreset
  * @param {Function} options.setIsLoading
  * @param {Function} options.setMessages
  * @param {Function} options.onReplyDone     AI 回复结束后的回调 (content, aiMessageId)
@@ -29,13 +26,11 @@ export const useSendMessage = ({
   attachments,
   selectedApi,
   selectedModel,
-  selectedMode,
-  isLocalMode,
-  activePreset,
+  sessionType,
+  imageRetryCount = 1,
   messages,
   setInputValue,
   setAttachments,
-  setActivePreset,
   setIsLoading,
   setMessages,
   onReplyDone,
@@ -77,7 +72,7 @@ export const useSendMessage = ({
       const text = overrideText !== undefined ? overrideText : inputValue;
       if (!text.trim() || !selectedApi || !selectedModel) return;
 
-      const useImageApi = isImageModel(selectedModel) || activePreset === "image";
+      const useImageApi = isImageModel(selectedModel) || sessionType === "image";
 
       const userMessage = {
         id: Date.now(),
@@ -85,16 +80,11 @@ export const useSendMessage = ({
         content: text,
         timestamp: new Date().toLocaleTimeString(),
         attachments: attachments.length > 0 ? [...attachments] : undefined,
-        mode: selectedMode,
-        localMode: isLocalMode,
-        preset: activePreset,
       };
 
       setMessages((prev) => [...prev, userMessage]);
       if (overrideText === undefined) setInputValue("");
       setAttachments([]);
-      // 生图模式只对本次发送生效，避免之后所有对话都被路由到生图接口
-      if (useImageApi) setActivePreset(null);
       setIsLoading(true);
 
       const aiMessageId = Date.now() + 1;
@@ -108,10 +98,10 @@ export const useSendMessage = ({
         if (useImageApi) {
           aiImages = await generateImages({
             baseUrl: selectedApi.value,
-            apiKey: selectedApi.apiKey,
             model: selectedModel,
             prompt: text,
             signal: controller.signal,
+            maxAttempts: imageRetryCount,
             onRetry: (e) => message.warning(`生图失败（${e.message}），正在自动重试...`),
           });
 
@@ -137,12 +127,11 @@ export const useSendMessage = ({
 
           await streamChatCompletion({
             baseUrl: selectedApi.value,
-            apiKey: selectedApi.apiKey,
             model: selectedModel,
             messages: [
               {
                 role: "system",
-                content: `当前模式: ${selectedMode}${isLocalMode ? "，本地电脑已接入" : ""}${activePreset ? `，任务类型: ${PRESET_PROMPTS[activePreset].title}` : ""}。请根据用户输入提供相应服务。`
+                content: "你是一个乐于助人的 AI 助手，请根据用户输入提供相应服务。"
               },
               ...historyMessages,
               { role: "user", content: text }
@@ -197,9 +186,8 @@ export const useSendMessage = ({
       attachments,
       selectedApi,
       selectedModel,
-      selectedMode,
-      isLocalMode,
-      activePreset,
+      sessionType,
+      imageRetryCount,
       messages,
       onReplyDone,
       upsertAiMessage,

@@ -131,7 +131,7 @@ html[data-theme="dark"] {
 
 .chat-container {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   height: calc(100% - 130px);
   background: var(--bg-card);
   border-radius: 12px;
@@ -158,6 +158,11 @@ html[data-theme="dark"] {
   gap: 12px;
 }
 
+.chat-empty--full {
+  flex: 1;
+  height: auto;
+}
+
 .empty-icon {
   font-size: 48px !important;
   color: var(--accent);
@@ -174,6 +179,25 @@ html[data-theme="dark"] {
 .empty-desc {
   font-size: 14px;
   margin: 0;
+}
+
+.welcome-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 22px;
+  border: none;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.welcome-btn:hover {
+  opacity: 0.9;
 }
 
 .message-item {
@@ -217,7 +241,7 @@ html[data-theme="dark"] {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-width: 70%;
+  max-width: 76%;
 }
 
 .message-text {
@@ -429,7 +453,8 @@ html[data-theme="dark"] {
   font-size: 13px;
 }
 
-.message-content:hover .msg-copy-btn {
+.message-content:hover .msg-copy-btn,
+.message-content:hover .msg-delete-btn {
   opacity: 1;
 }
 
@@ -518,6 +543,50 @@ html[data-theme="dark"] {
 
 .spacer {
   flex: 1;
+}
+
+.retry-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.retry-selector-label {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.retry-selector-group {
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--quick-action-bg);
+}
+
+.retry-option {
+  padding: 5px 12px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.retry-option + .retry-option {
+  border-left: 1px solid var(--border-input);
+}
+
+.retry-option.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.retry-option:hover:not(.active) {
+  color: var(--accent);
 }
 
 .chat-input-wrapper {
@@ -971,6 +1040,7 @@ html[data-theme="dark"] .quick-action-btn.active-preset {
   width: 300px;
   height: 300px;
   object-fit: cover;
+  cursor: pointer;
 }
 
 .ai-image-actions {
@@ -1012,4 +1082,229 @@ html[data-theme="dark"] .quick-action-btn.active-preset {
 html[data-theme="dark"] .ai-image-btn {
   background: rgba(255, 255, 255, 0.85);
   color: #1a1a1a;
+}
+
+/* ===== 多会话侧边栏 ===== */
+.session-sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background: var(--bg-card);
+  border-right: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  transition: background 0.3s ease;
+}
+
+.session-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.session-sidebar-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.session-new-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  transition: background 0.2s;
+}
+
+.session-new-btn:hover {
+  background: var(--accent-hover);
+}
+
+.session-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.session-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--text-primary);
+  transition: background 0.15s ease;
+}
+
+.session-item:hover {
+  background: var(--bg-chat);
+}
+
+.session-item.active {
+  background: var(--quick-action-hover);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.session-name-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.session-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.session-retention-badge {
+  align-self: flex-start;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--local-tag-bg);
+  color: var(--local-tag-text);
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.session-retention-badge.permanent {
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
+}
+
+.session-item-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.session-item:hover .session-item-actions,
+.session-item.active .session-item-actions {
+  opacity: 1;
+}
+
+.session-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.session-icon-btn:hover {
+  background: var(--border-color);
+  color: var(--text-primary);
+}
+
+.session-icon-btn.danger:hover {
+  background: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
+}
+
+.chat-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ===== 消息删除/复制按钮 ===== */
+.msg-action-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.msg-delete-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.2s, background 0.2s, color 0.2s;
+  font-size: 13px;
+}
+
+.msg-delete-btn:hover {
+  background: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
+}
+
+/* ===== 生图大图预览 ===== */
+.image-preview-modal .ant-modal-content {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+
+.image-preview-modal .ant-modal-close {
+  color: #fff;
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: 50%;
+  top: -16px;
+  right: -16px;
+}
+
+.image-preview-img {
+  max-width: 88vw;
+  max-height: 88vh;
+  border-radius: 8px;
+  object-fit: contain;
+  display: block;
+}
+
+/* ===== 新建会话弹窗 ===== */
+.new-session-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 4px 0;
+}
+
+.new-session-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.new-session-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.new-session-hint {
+  font-size: 12px;
+  color: var(--text-secondary);
 }

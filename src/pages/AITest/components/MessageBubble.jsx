@@ -1,4 +1,12 @@
-import { FileOutlined, UserOutlined, RobotOutlined, DownloadOutlined, CopyOutlined } from "@ant-design/icons";
+import {
+  FileOutlined,
+  UserOutlined,
+  RobotOutlined,
+  DownloadOutlined,
+  CopyOutlined,
+  DeleteOutlined,
+  EyeOutlined,
+} from "@ant-design/icons";
 import { Avatar, message } from "antd";
 import { MarkdownView } from "./MarkdownView";
 import { TTSToggle } from "../voice";
@@ -7,8 +15,8 @@ export const MessageBubble = ({
   item,
   isTtsPlaying,
   onTTSClick,
-  modes = [],
-  presetPrompts = {},
+  onPreview,
+  onDelete,
 }) => {
   const isUser = item.type === "user";
 
@@ -43,7 +51,11 @@ export const MessageBubble = ({
                 {item.attachments.map((att, idx) => (
                   <div key={idx} className="msg-attachment">
                     {att.type === "image" ? (
-                      <img src={att.url} alt={att.name} />
+                      <img
+                        src={att.url}
+                        alt={att.name}
+                        onClick={() => onPreview?.(att.url)}
+                      />
                     ) : (
                       <div className="file-attachment">
                         <FileOutlined />
@@ -62,24 +74,26 @@ export const MessageBubble = ({
               <div className="ai-generated-images">
                 {item.images.map((imgUrl, idx) => (
                   <div key={idx} className="ai-image-wrapper">
-                    <img src={imgUrl} alt={`AI生成图片 ${idx + 1}`} />
+                    <img
+                      src={imgUrl}
+                      alt={`AI生成图片 ${idx + 1}`}
+                      onClick={() => onPreview?.(imgUrl)}
+                    />
                     <div className="ai-image-actions">
+                      <button
+                        className="ai-image-btn"
+                        onClick={() => onPreview?.(imgUrl)}
+                        title="预览大图"
+                      >
+                        <EyeOutlined /> 预览
+                      </button>
                       <button
                         className="ai-image-btn"
                         onClick={() => handleDownload(imgUrl, idx)}
                         title="下载图片"
                       >
-                        <DownloadOutlined />
+                        <DownloadOutlined /> 下载
                       </button>
-                      <a
-                        className="ai-image-btn"
-                        href={imgUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="在新标签页打开"
-                      >
-                        查看
-                      </a>
                     </div>
                   </div>
                 ))}
@@ -91,33 +105,33 @@ export const MessageBubble = ({
 
         <div className="message-actions">
           <div className="message-time">
-            {item.mode && (
-              <span className="msg-tag">
-                {modes.find((m) => m.key === item.mode)?.label}
-              </span>
-            )}
-            {item.localMode && <span className="msg-tag local">本地</span>}
-            {item.preset && (
-              <span className="msg-tag preset">{presetPrompts[item.preset]?.title}</span>
-            )}
             <span>{item.timestamp}</span>
           </div>
-          {isUser && item.content ? (
+          <div className="msg-action-btns">
+            {item.content ? (
+              <button
+                className="msg-copy-btn"
+                onClick={() => handleCopy(item.content)}
+                title="复制"
+              >
+                <CopyOutlined />
+              </button>
+            ) : null}
+            {!isUser && (
+              <TTSToggle
+                item={item}
+                isPlaying={isTtsPlaying}
+                onTTSClick={onTTSClick}
+              />
+            )}
             <button
-              className="msg-copy-btn"
-              onClick={() => handleCopy(item.content)}
-              title="复制"
+              className="msg-delete-btn"
+              onClick={() => onDelete?.(item.id)}
+              title="删除"
             >
-              <CopyOutlined />
+              <DeleteOutlined />
             </button>
-          ) : null}
-          {!isUser && (
-            <TTSToggle
-              item={item}
-              isPlaying={isTtsPlaying}
-              onTTSClick={onTTSClick}
-            />
-          )}
+          </div>
         </div>
       </div>
     </div>

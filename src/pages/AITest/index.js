@@ -1,54 +1,28 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Select, Spin, Dropdown, message, Modal } from "antd";
+import { Select, Spin, message, Modal, Input, Radio } from "antd";
 import {
   SendOutlined,
   RobotOutlined,
   CloudServerOutlined,
   PlusOutlined,
   SoundOutlined,
-  MoreOutlined,
-  EnvironmentOutlined,
-  VideoCameraOutlined,
   FileOutlined,
   CloseOutlined,
-  PictureOutlined,
   BulbOutlined,
   BulbFilled,
   LoadingOutlined,
   AudioOutlined,
   AudioMutedOutlined,
+  EditOutlined,
+  DeleteOutlined,
 } from "@ant-design/icons";
 import { useVoice, VoiceSettings } from "./voice";
 import { MessageBubble } from "./components";
 import { useSendMessage } from "./utils/useSendMessage";
-import { PRESET_PROMPTS } from "./utils/constants";
+import { isImageModel } from "./utils/imageGeneration";
 import "./index.css";
 
 const { Option } = Select;
-
-const IconBolt = () => (
-  <svg viewBox="0 0 1024 1024" width="14" height="14" fill="currentColor">
-    <path d="M376 464h144c4.4 0 8-3.6 8-8 0-1.9-0.7-3.7-2-5.2l-156-212c-1.4-1.9-3.6-3-6-3-4.4 0-8 3.6-8 8v136H212c-4.4 0-8 3.6-8 8 0 1.9 0.7 3.7 2 5.2l156 212c1.4 1.9 3.6 3 6 3 4.4 0 8-3.6 8-8V464z" />
-  </svg>
-);
-
-const IconSparkles = () => (
-  <svg viewBox="0 0 1024 1024" width="14" height="14" fill="currentColor">
-    <path d="M512 64a32 32 0 0 1 32 32v192a32 32 0 1 1-64 0V96a32 32 0 0 1 32-32zm0 672a32 32 0 0 1 32 32v192a32 32 0 1 1-64 0V768a32 32 0 0 1 32-32zM64 512a32 32 0 0 1 32-32h192a32 32 0 1 1 0 64H96a32 32 0 0 1-32-32zm672 0a32 32 0 0 1 32-32h192a32 32 0 1 1 0 64H768a32 32 0 0 1-32-32z" />
-  </svg>
-);
-
-const IconPpt = () => (
-  <svg viewBox="0 0 1024 1024" width="14" height="14" fill="currentColor">
-    <path d="M854.6 288.6L639.4 73.4c-6-6-14.1-9.4-22.6-9.4H192c-17.7 0-32 14.3-32 32v832c0 17.7 14.3 32 32 32h640c17.7 0 32-14.3 32-32V311.3c0-8.5-3.4-16.7-9.4-22.7z" />
-  </svg>
-);
-
-const IconMenu = () => (
-  <svg viewBox="0 0 1024 1024" width="14" height="14" fill="currentColor">
-    <path d="M128 256h768v86h-768zM128 477h768v86h-768zM128 698h768v86h-768z" />
-  </svg>
-);
 
 const TOPICS = [
   { key: "general", label: "通用对话", theme: "auto" },
@@ -58,51 +32,122 @@ const TOPICS = [
   { key: "creative", label: "创意写作", theme: "auto" },
 ];
 
-const MODES = [
-  { key: "fast", label: "快速", icon: <IconBolt /> },
-  { key: "advanced", label: "进阶", icon: <IconSparkles /> },
-  { key: "thinking", label: "思考", icon: <IconSparkles /> },
-];
-
+// API 地址与 Key 已下沉到代理层（craco.config.js），前端只持有相对路径
 const apiOptions = [
-    {
-    value: "http://154.84.59.41:8317/",
-    label: "云服务 cliproxyapi",
-    description: "http://154.84.59.41:8317/",
-    apiKey: "sk-CSjJcWq1oCckcpwd5eg8koZlPXh1yN8GjR3rMbatApJUKAwt"
+  {
+    value: "/grok2api/",
+    label: "云服务 Grok2API",
+    description: "http://186.241.112.70:8000/v1",
   },
   {
-    value: "http://localhost:8317/",
+    value: "/cliproxyapi/",
     label: "本地 cliproxyapi",
     description: "http://localhost:8317/",
-    apiKey: "sk-mU8oCBy3Va4vZ0ttpegWaq8dB9eyEsMTvW5ojnPLP3JkKPCG"
   },
   {
-    value: "",
+    value: "/localgrok/",
     label: "本地Grok2API",
     description: "http://192.168.31.106:8000/v1",
-    apiKey: "g2a_5a99e9e12ba3_SdSk2Ua4ijYZVApy-x0eWiAnrn7b-9cK"
   },
 ];
+
+// ===== 多会话管理 =====
+const SESSIONS_STORAGE_KEY = "aiTest.sessions.v1";
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const DEFAULT_SESSION_NAME = "新对话";
+
+const SESSION_TYPES = [
+  { key: "chat", label: "对话" },
+  { key: "image", label: "生图" },
+];
+
+const SESSION_RETENTIONS = [
+  { key: "7d", label: "7天" },
+  { key: "permanent", label: "永久" },
+];
+
+const IMAGE_RETRY_OPTIONS = [1, 2, 3];
+
+const sessionTypeLabel = (type) =>
+  SESSION_TYPES.find((t) => t.key === type)?.label || "对话";
+
+// 过滤掉语音/视频类模型（不在对话/生图下拉中展示）
+const isVoiceOrVideoModel = (model) =>
+  /voice|video/i.test(`${model?.id || ""} ${model?.name || ""}`);
+
+// 对话模型排序：名称含 "chat" 的排前面
+const chatModelPriority = (model) =>
+  /chat/i.test(`${model?.id || ""} ${model?.name || ""}`) ? 0 : 1;
+
+// 生图模型默认选中：优先含 "lite" 的模型
+const pickDefaultImageModel = (list) =>
+  list.find((m) => /lite/i.test(`${m?.id || ""} ${m?.name || ""}`)) || list[0];
+
+const sessionRetentionLabel = (retention) =>
+  SESSION_RETENTIONS.find((r) => r.key === retention)?.label || "7天";
+
+const createSession = (name, options = {}) => ({
+  id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+  name: name || DEFAULT_SESSION_NAME,
+  type: options.type || "chat",
+  retention: options.retention || "7d",
+  messages: [],
+  createdAt: Date.now(),
+  updatedAt: Date.now(),
+});
+
+const loadSessions = () => {
+  try {
+    const raw = localStorage.getItem(SESSIONS_STORAGE_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    const now = Date.now();
+    const valid = Array.isArray(list)
+      ? list.filter((s) => {
+          // 永久保留的会话不自动清理，其余（默认 7 天）过期后自动删除
+          if (s.retention === "permanent") return true;
+          return now - (s.updatedAt || 0) < SESSION_TTL_MS;
+        })
+      : [];
+    // 全部删除/过期后不再自动创建默认会话，由用户手动新建
+    return valid;
+  } catch (_) {
+    return [];
+  }
+};
 
 const AITest = () => {
   const [selectedApi, setSelectedApi] = useState(apiOptions?.[0]);
   const [models, setModels] = useState([]);
-  const [selectedModel, setSelectedModel] = useState("");
-  const [messages, setMessages] = useState([]);
+  const [selectedChatModel, setSelectedChatModel] = useState("");
+  const [selectedImageModel, setSelectedImageModel] = useState("");
+  const [imageRetryCount, setImageRetryCount] = useState(1);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingModels, setIsLoadingModels] = useState(false);
 
   const [selectedTopic, setSelectedTopic] = useState(TOPICS[0]);
-  const [selectedMode, setSelectedMode] = useState(MODES[0].key);
   const [systemTheme, setSystemTheme] = useState("light");
   const [themeOverride, setThemeOverride] = useState(null);
 
-  const [isLocalMode, setIsLocalMode] = useState(false);
-  const [activePreset, setActivePreset] = useState(null);
   const [attachments, setAttachments] = useState([]);
-  const [moreMenuVisible, setMoreMenuVisible] = useState(false);
+  const [newSessionOpen, setNewSessionOpen] = useState(false);
+  const [newSessionType, setNewSessionType] = useState("chat");
+  const [newSessionRetention, setNewSessionRetention] = useState("7d");
+
+  const [previewImage, setPreviewImage] = useState(null);
+  const [renameSession, setRenameSession] = useState(null);
+  const [renameValue, setRenameValue] = useState("");
+
+  // 会话数据：list 为全部会话，activeId 为当前会话
+  const [sessionData, setSessionData] = useState(() => {
+    const list = loadSessions();
+    return { list, activeId: list[0]?.id ?? null };
+  });
+
+  const sessions = sessionData.list;
+  const activeSessionId = sessionData.activeId;
+  const activeSession = sessions.find((s) => s.id === activeSessionId) || sessions[0] || null;
+  const messages = activeSession?.messages || [];
 
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
@@ -129,20 +174,112 @@ const AITest = () => {
     handleAIReplyDone,
   } = voice;
 
+  // 更新当前会话的消息列表（自动在首次出现用户消息时用其内容命名会话）
+  const updateActiveSession = useCallback((updater) => {
+    setSessionData((prev) => {
+      const id = prev.activeId;
+      return {
+        ...prev,
+        list: prev.list.map((s) => {
+          if (s.id !== id) return s;
+          const nextMessages =
+            typeof updater === "function" ? updater(s.messages) : updater;
+          let name = s.name;
+          if (name === DEFAULT_SESSION_NAME && nextMessages.length > 0) {
+            const firstUser = nextMessages.find((m) => m.type === "user");
+            if (firstUser?.content) {
+              name = firstUser.content.slice(0, 20);
+            }
+          }
+          return { ...s, name, messages: nextMessages, updatedAt: Date.now() };
+        }),
+      };
+    });
+  }, []);
+
+  const switchSession = useCallback((id) => {
+    setSessionData((prev) => ({ ...prev, activeId: id }));
+  }, []);
+
+  const handleNewSession = useCallback(() => {
+    setNewSessionType("chat");
+    setNewSessionRetention("7d");
+    setNewSessionOpen(true);
+  }, []);
+
+  const handleCreateSessionOk = useCallback(() => {
+    const session = createSession(null, {
+      type: newSessionType,
+      retention: newSessionRetention,
+    });
+    setSessionData((prev) => ({ list: [...prev.list, session], activeId: session.id }));
+    setNewSessionOpen(false);
+  }, [newSessionType, newSessionRetention]);
+
+  const handleDeleteSession = useCallback((id) => {
+    Modal.confirm({
+      title: "删除会话",
+      content: "确定要删除该会话吗？此操作不可恢复。",
+      okText: "删除",
+      okButtonProps: { danger: true },
+      cancelText: "取消",
+      onOk: () => {
+        setSessionData((prev) => {
+          const list = prev.list.filter((s) => s.id !== id);
+          const activeId =
+            prev.activeId === id ? (list[0]?.id ?? null) : prev.activeId;
+          return { list, activeId };
+        });
+      },
+    });
+  }, []);
+
+  const openRename = useCallback((session) => {
+    setRenameSession(session);
+    setRenameValue(session.name);
+  }, []);
+
+  const handleRenameOk = useCallback(() => {
+    const name = renameValue.trim();
+    if (name && renameSession) {
+      setSessionData((prev) => ({
+        ...prev,
+        list: prev.list.map((s) => (s.id === renameSession.id ? { ...s, name } : s)),
+      }));
+    }
+    setRenameSession(null);
+  }, [renameValue, renameSession]);
+
+  const handleDeleteMessage = useCallback(
+    (id) => {
+      updateActiveSession((prev) => prev.filter((m) => m.id !== id));
+    },
+    [updateActiveSession]
+  );
+
+  const chatModels = models
+    .filter((m) => !isImageModel(m.id) && !isVoiceOrVideoModel(m))
+    .sort((a, b) => chatModelPriority(a) - chatModelPriority(b));
+  const imageModels = models.filter(
+    (m) => isImageModel(m.id) && !isVoiceOrVideoModel(m)
+  );
+
+  // 根据当前会话类型决定本次请求使用对话模型还是生图模型
+  const isImageSession = activeSession?.type === "image";
+  const resolvedModel = isImageSession ? selectedImageModel : selectedChatModel;
+
   const { handleSend, abortControllerRef } = useSendMessage({
     inputValue,
     attachments,
     selectedApi,
-    selectedModel,
-    selectedMode,
-    isLocalMode,
-    activePreset,
+    selectedModel: resolvedModel,
+    sessionType: activeSession?.type,
+    imageRetryCount,
     messages,
     setInputValue,
     setAttachments,
-    setActivePreset,
     setIsLoading,
-    setMessages,
+    setMessages: updateActiveSession,
     onReplyDone: handleAIReplyDone,
   });
 
@@ -157,6 +294,14 @@ const AITest = () => {
   useEffect(() => {
     scrollToBottom();
   }, [messages, scrollToBottom]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
+    } catch (_) {
+      // 存储失败忽略（隐私模式等）
+    }
+  }, [sessions]);
 
   useEffect(() => {
     const darkModeMq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -191,8 +336,10 @@ const AITest = () => {
       fetchModels();
     } else {
       setModels([]);
-      setSelectedModel("");
+      setSelectedChatModel("");
+      setSelectedImageModel("");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedApi]);
 
   const fetchModels = async () => {
@@ -202,15 +349,21 @@ const AITest = () => {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${selectedApi.apiKey}`,
         },
       });
       if (response.ok) {
         const data = await response.json();
-        setModels(data.data?.map((model) => ({
+        const list = (data.data || []).map((model) => ({
           id: model.id,
           name: model.name || model.id,
-        })) || []);
+        }));
+        setModels(list);
+        const chat = list
+          .filter((m) => !isImageModel(m.id) && !isVoiceOrVideoModel(m))
+          .sort((a, b) => chatModelPriority(a) - chatModelPriority(b));
+        const img = list.filter((m) => isImageModel(m.id) && !isVoiceOrVideoModel(m));
+        setSelectedChatModel((prev) => prev || chat[0]?.id || "");
+        setSelectedImageModel((prev) => prev || pickDefaultImageModel(img)?.id || "");
       } else {
         setModels([]);
         message.warning(`获取模型列表失败（HTTP ${response.status}），请检查API服务是否可用`);
@@ -231,14 +384,13 @@ const AITest = () => {
   const handleApiChange = (value) => {
     const apiOption = apiOptions.find((option) => option.value === value);
     setSelectedApi(apiOption);
-    setSelectedModel("");
-    setMessages([]);
+    setModels([]);
+    setSelectedChatModel("");
+    setSelectedImageModel("");
   };
 
-  const handleModelChange = (value) => {
-    setSelectedModel(value);
-    setMessages([]);
-  };
+  const handleChatModelChange = (value) => setSelectedChatModel(value);
+  const handleImageModelChange = (value) => setSelectedImageModel(value);
 
   // 下拉打开时若列表为空（此前拉取失败）则自动重试
   const handleModelsDropdownOpen = (open) => {
@@ -279,113 +431,12 @@ const AITest = () => {
     setAttachments((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const toggleLocalMode = () => {
-    setIsLocalMode((prev) => {
-      const next = !prev;
-      message.info(next ? "已开启本地电脑模式，AI可访问本地文件" : "已关闭本地电脑模式");
-      return next;
-    });
-  };
-
-  const handlePresetClick = (presetKey) => {
-    const preset = PRESET_PROMPTS[presetKey];
-    if (!preset) return;
-
-    if (activePreset === presetKey) {
-      setActivePreset(null);
-      setInputValue("");
-    } else {
-      setActivePreset(presetKey);
-      setInputValue(preset.placeholder);
-      message.success(`已切换到${preset.title}模式，请输入具体需求`);
-    }
-    setTimeout(() => {
-      textareaRef.current?.focus();
-      autoResize();
-    }, 100);
-  };
-
-
   const handleKeyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent?.isComposing) {
       e.preventDefault();
       handleSend();
     }
   };
-
-  const modeMenuItems = MODES.map((m) => ({
-    key: m.key,
-    label: (
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-        {m.icon} {m.label}
-      </span>
-    ),
-    onClick: () => setSelectedMode(m.key),
-  }));
-
-  const currentMode = MODES.find((m) => m.key === selectedMode);
-  const modeLabel = currentMode?.label;
-  const modeIcon = currentMode?.icon;
-
-  const moreMenuItems = [
-    {
-      key: "clear",
-      label: "清空对话",
-      onClick: () => {
-        Modal.confirm({
-          title: "确认清空",
-          content: "确定要清空所有对话记录吗？",
-          onOk: () => {
-            setMessages([]);
-            message.success("对话已清空");
-          },
-        });
-      },
-    },
-    {
-      key: "export",
-      label: "导出对话",
-      onClick: () => {
-        const text = messages
-          .map((m) => `[${m.timestamp}] ${m.type === "user" ? "我" : "AI"}: ${m.content}`)
-          .join("\n\n");
-        const blob = new Blob([text], { type: "text/plain" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `AI对话_${Date.now()}.txt`;
-        a.click();
-        URL.revokeObjectURL(url);
-        message.success("对话已导出");
-      },
-    },
-    {
-      key: "copy-last",
-      label: "复制最后回复",
-      onClick: () => {
-        const lastAi = [...messages].reverse().find((m) => m.type === "ai");
-        if (lastAi) {
-          navigator.clipboard.writeText(lastAi.content).then(
-            () => message.success("已复制到剪贴板"),
-            () => message.error("复制失败")
-          );
-        } else {
-          message.warning("没有可复制的内容");
-        }
-      },
-    },
-    { type: "divider" },
-    {
-      key: "github",
-      label: "关于",
-      onClick: () => {
-        Modal.info({
-          title: "AI 对话助手",
-          content: "版本 v1.0\n\n支持多主题、语音输入、文件上传等功能。",
-        });
-      },
-    },
-  ];
 
   return (
     <div className={`ai-test theme-${resolvedTheme}`}>
@@ -412,16 +463,6 @@ const AITest = () => {
               : <BulbFilled />}
           </button>
           <div className="mode-badges">
-            {activePreset && (
-              <span className="mode-badge preset-badge">
-                {PRESET_PROMPTS[activePreset].badge}
-              </span>
-            )}
-            {isLocalMode && (
-              <span className="mode-badge local-badge">
-                <EnvironmentOutlined /> 本地电脑
-              </span>
-            )}
             {voiceChatMode && (
               <span className="mode-badge voice-chat-badge">
                 <AudioOutlined /> 语音对话
@@ -473,16 +514,36 @@ const AITest = () => {
 
           {selectedApi && (
             <div className="config-item">
-              <label>模型：</label>
+              <label>对话模型：</label>
               <Select
-                value={selectedModel}
-                onChange={handleModelChange}
+                value={selectedChatModel}
+                onChange={handleChatModelChange}
                 onOpenChange={handleModelsDropdownOpen}
-                style={{ width: 200 }}
-                placeholder="请选择AI模型"
+                style={{ width: 250 }}
+                placeholder="请选择对话模型"
                 loading={isLoadingModels}
               >
-                {models.map((model) => (
+                {chatModels.map((model) => (
+                  <Option key={model.id} value={model.id}>
+                    {model.name}
+                  </Option>
+                ))}
+              </Select>
+            </div>
+          )}
+
+          {selectedApi && (
+            <div className="config-item">
+              <label>生图模型：</label>
+              <Select
+                value={selectedImageModel}
+                onChange={handleImageModelChange}
+                onOpenChange={handleModelsDropdownOpen}
+                style={{ width: 250 }}
+                placeholder="请选择生图模型"
+                loading={isLoadingModels}
+              >
+                {imageModels.map((model) => (
                   <Option key={model.id} value={model.id}>
                     {model.name}
                   </Option>
@@ -502,188 +563,218 @@ const AITest = () => {
         </div>
       </div>
 
-      {selectedApi && selectedModel ? (
+      {selectedApi && (selectedChatModel || selectedImageModel) ? (
         <div className="chat-container">
-          <div className="chat-messages" ref={messagesEndRef}>
-            {messages.length === 0 && (
-              <div className="chat-empty">
-                <RobotOutlined className="empty-icon" />
-                <p className="empty-title">你好，我是 AI 助手</p>
-                <p className="empty-desc">有什么可以帮你的吗？试试下面的输入框吧～</p>
-              </div>
-            )}
-            {messages.map((item) => (
-              <MessageBubble
-                key={item.id}
-                item={item}
-                modes={MODES}
-                presetPrompts={PRESET_PROMPTS}
-                isTtsPlaying={ttsPlayingId === item.id}
-                onTTSClick={handleTTSClick}
-              />
-            ))}
-            {isLoading && (
-              <div className="loading-message">
-                <LoadingOutlined />
-                <span>AI正在思考...</span>
-              </div>
-            )}
-          </div>
-
-          <div className="chat-footer">
-            {attachments.length > 0 && (
-              <div className="attachment-preview">
-                {attachments.map((att, idx) => (
-                  <div key={idx} className="attachment-item">
-                    {att.type === "image" ? (
-                      <img src={att.url} alt={att.name} />
-                    ) : (
-                      <div className="file-icon"><FileOutlined /></div>
-                    )}
-                    <span className="attachment-name">{att.name}</span>
-                    <button
-                      className="attachment-remove"
-                      onClick={() => removeAttachment(idx)}
-                    >
-                      <CloseOutlined />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="quick-actions-bar">
-              <button className="quick-action-btn" title="上传图片/文件" onClick={handleUploadClick}>
+          <aside className="session-sidebar">
+            <div className="session-sidebar-header">
+              <span className="session-sidebar-title">会话</span>
+              <button className="session-new-btn" onClick={handleNewSession} title="新建会话">
                 <PlusOutlined />
               </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                accept="image/*,.pdf,.doc,.docx,.txt,.json"
-                style={{ display: "none" }}
-                onChange={handleFileSelect}
-              />
+            </div>
+            <div className="session-list">
+              {sessions.map((s) => (
+                <div
+                  key={s.id}
+                  className={`session-item ${s.id === activeSessionId ? "active" : ""}`}
+                  onClick={() => switchSession(s.id)}
+                >
+                  <div className="session-name-wrap">
+                    <span className="session-name" title={s.name}>{s.name}</span>
+                    <span
+                      className={`session-retention-badge ${s.retention === "permanent" ? "permanent" : ""}`}
+                      title={
+                        s.retention === "permanent"
+                          ? "永久保留，仅可手动删除"
+                          : "7天后自动删除，也可手动删除"
+                      }
+                    >
+                      {sessionTypeLabel(s.type)}·{sessionRetentionLabel(s.retention)}
+                    </span>
+                  </div>
+                  <div className="session-item-actions">
+                    <button
+                      className="session-icon-btn"
+                      title="重命名"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openRename(s);
+                      }}
+                    >
+                      <EditOutlined />
+                    </button>
+                    <button
+                      className="session-icon-btn danger"
+                      title="删除"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteSession(s.id);
+                      }}
+                    >
+                      <DeleteOutlined />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </aside>
 
-              <Dropdown menu={{ items: modeMenuItems }} trigger={["click"]}>
-                <button className="quick-action-btn mode-btn">
-                  {modeIcon}
-                  <span>{modeLabel}</span>
-                  <MoreOutlined className="chev" />
+          <div className="chat-main">
+            {!activeSession ? (
+              <div className="chat-empty chat-empty--full">
+                <RobotOutlined className="empty-icon" />
+                <p className="empty-title">暂无会话</p>
+                <p className="empty-desc">请先新建会话，开始对话或生成图片</p>
+                <button className="welcome-btn" onClick={handleNewSession}>
+                  <PlusOutlined /> 新建会话
                 </button>
-              </Dropdown>
-
-              <button
-                className={`quick-action-btn ${isLocalMode ? "local-tag" : ""}`}
-                title="本地电脑"
-                onClick={toggleLocalMode}
-              >
-                <EnvironmentOutlined />
-                <span>本地电脑</span>
-              </button>
-
-              <button
-                className={`quick-action-btn ${activePreset === "ppt" ? "active-preset" : ""}`}
-                title="PPT创作"
-                onClick={() => handlePresetClick("ppt")}
-              >
-                <IconPpt />
-                <span>PPT创作</span>
-              </button>
-
-              <button
-                className={`quick-action-btn ${activePreset === "video" ? "active-preset" : ""}`}
-                title="AI生视频"
-                onClick={() => handlePresetClick("video")}
-              >
-                <VideoCameraOutlined />
-                <span>AI生视频</span>
-              </button>
-
-              <button
-                className={`quick-action-btn ${activePreset === "image" ? "active-preset" : ""}`}
-                title="AI生图"
-                onClick={() => handlePresetClick("image")}
-              >
-                <PictureOutlined />
-                <span>AI生图</span>
-              </button>
-
-              <Dropdown
-                menu={{ items: moreMenuItems }}
-                trigger={["click"]}
-                open={moreMenuVisible}
-                onOpenChange={(v) => setMoreMenuVisible(v)}
-              >
-                <button className="quick-action-btn" title="更多功能">
-                  <IconMenu />
-                  <span>更多</span>
-                </button>
-              </Dropdown>
-
-              <div className="spacer" />
-
-              <button
-                className={`quick-action-btn icon-only voice-btn ${isRecording ? "recording" : ""}`}
-                title={isRecording ? "停止录音" : "语音输入"}
-                onClick={startVoiceInput}
-              >
-                <SoundOutlined />
-              </button>
-
-              <button
-                className={`quick-action-btn voice-chat-btn ${voiceChatMode ? "active" : ""}`}
-                title={voiceChatMode ? "关闭语音对话" : "开启语音对话模式"}
-                onClick={() => toggleVoiceChat({
-                  canStart: () => {
-                    if (isLoading) { message.warning("AI 正在回复，请稍候"); return false; }
-                    if (!selectedModel) { message.warning("请先选择模型"); return false; }
-                    return true;
-                  },
-                })}
-              >
-                {voiceChatMode ? <AudioMutedOutlined /> : <AudioOutlined />}
-                <span>{voiceChatMode ? "关闭语音对话" : "语音对话"}</span>
-              </button>
+              </div>
+            ) : (
+              <>
+                <div className="chat-messages" ref={messagesEndRef}>
+              {messages.length === 0 && (
+                <div className="chat-empty">
+                  <RobotOutlined className="empty-icon" />
+                  <p className="empty-title">你好，我是 AI 助手</p>
+                  <p className="empty-desc">有什么可以帮你的吗？试试下面的输入框吧～</p>
+                </div>
+              )}
+              {messages.map((item) => (
+                <MessageBubble
+                  key={item.id}
+                  item={item}
+                  isTtsPlaying={ttsPlayingId === item.id}
+                  onTTSClick={handleTTSClick}
+                  onPreview={setPreviewImage}
+                  onDelete={handleDeleteMessage}
+                />
+              ))}
+              {isLoading && (
+                <div className="loading-message">
+                  <LoadingOutlined />
+                  <span>AI正在思考...</span>
+                </div>
+              )}
             </div>
 
-            <div className="chat-input-wrapper">
-              <textarea
-                ref={textareaRef}
-                className="chat-textarea"
-                value={inputValue}
-                onChange={(e) => {
-                  setInputValue(e.target.value);
-                  autoResize();
-                }}
-                onKeyDown={handleKeyDown}
-                placeholder={isRecording ? "正在聆听，请说话..." : "尽管问，带图也行"}
-                disabled={isLoading}
-                rows={1}
-              />
-              <button
-                className={`send-btn stop-btn ${isLoading ? "active" : ""}`}
-                onClick={handleStop}
-                disabled={!isLoading}
-                title="停止生成"
-                style={{ display: isLoading ? "flex" : "none" }}
-              >
-                <CloseOutlined />
-              </button>
-              <button
-                className={`send-btn ${inputValue.trim() && !isLoading ? "active" : ""}`}
-                onClick={() => handleSend()}
-                disabled={!inputValue.trim() || isLoading}
-                title="发送"
-                style={{ display: isLoading ? "none" : "flex" }}
-              >
-                <SendOutlined />
-              </button>
-            </div>
+            <div className="chat-footer">
+              {attachments.length > 0 && (
+                <div className="attachment-preview">
+                  {attachments.map((att, idx) => (
+                    <div key={idx} className="attachment-item">
+                      {att.type === "image" ? (
+                        <img src={att.url} alt={att.name} />
+                      ) : (
+                        <div className="file-icon"><FileOutlined /></div>
+                      )}
+                      <span className="attachment-name">{att.name}</span>
+                      <button
+                        className="attachment-remove"
+                        onClick={() => removeAttachment(idx)}
+                      >
+                        <CloseOutlined />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
 
-            <p className="chat-disclaimer">
-              内容由AI生成，可能不准确，请仔细甄别
-            </p>
+              <div className="quick-actions-bar">
+                <button className="quick-action-btn" title="上传图片/文件" onClick={handleUploadClick}>
+                  <PlusOutlined />
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  accept="image/*,.pdf,.doc,.docx,.txt,.json"
+                  style={{ display: "none" }}
+                  onChange={handleFileSelect}
+                />
+
+                {isImageSession && (
+                  <div className="retry-selector" title="生图重试次数">
+                    <span className="retry-selector-label">重试次数</span>
+                    <div className="retry-selector-group">
+                      {IMAGE_RETRY_OPTIONS.map((count) => (
+                        <button
+                          key={count}
+                          className={`retry-option ${imageRetryCount === count ? "active" : ""}`}
+                          onClick={() => setImageRetryCount(count)}
+                        >
+                          {count}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="spacer" />
+
+                <button
+                  className={`quick-action-btn icon-only voice-btn ${isRecording ? "recording" : ""}`}
+                  title={isRecording ? "停止录音" : "语音输入"}
+                  onClick={startVoiceInput}
+                >
+                  <SoundOutlined />
+                </button>
+
+                <button
+                  className={`quick-action-btn voice-chat-btn ${voiceChatMode ? "active" : ""}`}
+                  title={voiceChatMode ? "关闭语音对话" : "开启语音对话模式"}
+                  onClick={() => toggleVoiceChat({
+                    canStart: () => {
+                      if (isLoading) { message.warning("AI 正在回复，请稍候"); return false; }
+                      if (!selectedChatModel) { message.warning("请先选择对话模型"); return false; }
+                      return true;
+                    },
+                  })}
+                >
+                  {voiceChatMode ? <AudioMutedOutlined /> : <AudioOutlined />}
+                  <span>{voiceChatMode ? "关闭语音对话" : "语音对话"}</span>
+                </button>
+              </div>
+
+              <div className="chat-input-wrapper">
+                <textarea
+                  ref={textareaRef}
+                  className="chat-textarea"
+                  value={inputValue}
+                  onChange={(e) => {
+                    setInputValue(e.target.value);
+                    autoResize();
+                  }}
+                  onKeyDown={handleKeyDown}
+                  placeholder={isRecording ? "正在聆听，请说话..." : "尽管问，带图也行"}
+                  disabled={isLoading}
+                  rows={1}
+                />
+                <button
+                  className={`send-btn stop-btn ${isLoading ? "active" : ""}`}
+                  onClick={handleStop}
+                  disabled={!isLoading}
+                  title="停止生成"
+                  style={{ display: isLoading ? "flex" : "none" }}
+                >
+                  <CloseOutlined />
+                </button>
+                <button
+                  className={`send-btn ${inputValue.trim() && !isLoading ? "active" : ""}`}
+                  onClick={() => handleSend()}
+                  disabled={!inputValue.trim() || isLoading}
+                  title="发送"
+                  style={{ display: isLoading ? "none" : "flex" }}
+                >
+                  <SendOutlined />
+                </button>
+              </div>
+
+              <p className="chat-disclaimer">
+                内容由AI生成，可能不准确，请仔细甄别
+              </p>
+            </div>
+              </>
+            )}
           </div>
         </div>
       ) : (
@@ -692,6 +783,80 @@ const AITest = () => {
           <p>{!selectedApi ? "请先选择API服务" : "请选择AI模型"}</p>
         </div>
       )}
+
+      <Modal
+        open={!!previewImage}
+        footer={null}
+        onCancel={() => setPreviewImage(null)}
+        width="auto"
+        centered
+        className="image-preview-modal"
+      >
+        <img className="image-preview-img" src={previewImage} alt="预览" />
+      </Modal>
+
+      <Modal
+        open={newSessionOpen}
+        title="新建会话"
+        okText="创建"
+        cancelText="取消"
+        onOk={handleCreateSessionOk}
+        onCancel={() => setNewSessionOpen(false)}
+        destroyOnClose
+      >
+        <div className="new-session-form">
+          <div className="new-session-field">
+            <label className="new-session-label">会话类型</label>
+            <Radio.Group
+              value={newSessionType}
+              onChange={(e) => setNewSessionType(e.target.value)}
+            >
+              {SESSION_TYPES.map((t) => (
+                <Radio.Button key={t.key} value={t.key}>
+                  {t.label}
+                </Radio.Button>
+              ))}
+            </Radio.Group>
+          </div>
+          <div className="new-session-field">
+            <label className="new-session-label">保留时间</label>
+            <Radio.Group
+              value={newSessionRetention}
+              onChange={(e) => setNewSessionRetention(e.target.value)}
+            >
+              {SESSION_RETENTIONS.map((r) => (
+                <Radio.Button key={r.key} value={r.key}>
+                  {r.label}
+                </Radio.Button>
+              ))}
+            </Radio.Group>
+            <span className="new-session-hint">
+              {newSessionRetention === "permanent"
+                ? "永久保留，仅可手动删除"
+                : "7天后自动删除，也可手动删除"}
+            </span>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={!!renameSession}
+        title="重命名会话"
+        okText="确定"
+        cancelText="取消"
+        onOk={handleRenameOk}
+        onCancel={() => setRenameSession(null)}
+        destroyOnClose
+      >
+        <Input
+          value={renameValue}
+          onChange={(e) => setRenameValue(e.target.value)}
+          onPressEnter={handleRenameOk}
+          placeholder="请输入会话名称"
+          maxLength={40}
+          autoFocus
+        />
+      </Modal>
     </div>
   );
 };
