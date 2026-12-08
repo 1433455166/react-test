@@ -15,6 +15,7 @@ import {
   AudioMutedOutlined,
   EditOutlined,
   DeleteOutlined,
+  DownOutlined,
 } from "@ant-design/icons";
 import { useVoice, VoiceSettings } from "./voice";
 import { MessageBubble } from "./components";
@@ -150,6 +151,7 @@ const AITest = () => {
   const messages = activeSession?.messages || [];
 
   const messagesEndRef = useRef(null);
+  const [showScrollBtn, setShowScrollBtn] = useState(false);
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -285,14 +287,26 @@ const AITest = () => {
 
   handleSendRef.current = handleSend;
 
-  const scrollToBottom = useCallback(() => {
-    if (messagesEndRef.current) {
-      messagesEndRef.current.scrollTop = messagesEndRef.current.scrollHeight;
+  const scrollToBottom = useCallback((smooth = false) => {
+    const el = messagesEndRef.current;
+    if (!el) return;
+    if (smooth) {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    } else {
+      el.scrollTop = el.scrollHeight;
     }
+  }, []);
+
+  const handleMessagesScroll = useCallback(() => {
+    const el = messagesEndRef.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollBtn(distance > 80);
   }, []);
 
   useEffect(() => {
     scrollToBottom();
+    setShowScrollBtn(false);
   }, [messages, scrollToBottom]);
 
   useEffect(() => {
@@ -631,7 +645,7 @@ const AITest = () => {
               </div>
             ) : (
               <>
-                <div className="chat-messages" ref={messagesEndRef}>
+                <div className="chat-messages" ref={messagesEndRef} onScroll={handleMessagesScroll}>
               {messages.length === 0 && (
                 <div className="chat-empty">
                   <RobotOutlined className="empty-icon" />
@@ -658,6 +672,15 @@ const AITest = () => {
             </div>
 
             <div className="chat-footer">
+              {showScrollBtn && (
+                <button
+                  className="scroll-bottom-btn"
+                  onClick={() => scrollToBottom(true)}
+                  title="回到底部"
+                >
+                  <DownOutlined />
+                </button>
+              )}
               {attachments.length > 0 && (
                 <div className="attachment-preview">
                   {attachments.map((att, idx) => (

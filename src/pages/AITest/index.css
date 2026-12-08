@@ -148,6 +148,31 @@ html[data-theme="dark"] {
   transition: background 0.3s ease;
 }
 
+.scroll-bottom-btn {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-input);
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 16px;
+  box-shadow: var(--shadow-card);
+  transition: all 0.15s ease;
+}
+
+.scroll-bottom-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 .chat-empty {
   display: flex;
   flex-direction: column;
@@ -481,6 +506,7 @@ html[data-theme="dark"] {
 }
 
 .chat-footer {
+  position: relative;
   padding: 12px 24px 16px;
   background: var(--bg-card);
   border-top: 1px solid var(--border-color);
