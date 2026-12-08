@@ -1,0 +1,53 @@
+.media-page {
+  height: calc(100vh - 46px - 30px);
+  display: flex;
+  background: #1b1b1f;
+  overflow: hidden;
+}
+
+.media-menu {
+  flex-shrink: 0;
+  width: 160px;
+  height: 100%;
+  border-right: 1px solid #2c2c31;
+}
+
+.media-menu.ant-menu-dark {
+  background: #202124;
+}
+
+.media-menu.ant-menu-dark .ant-menu-item-selected {
+  background: #e6a23c;
+  color: #1b1b1f;
+}
+
+.media-menu.ant-menu-dark .ant-menu-item-selected .anticon {
+  color: #1b1b1f;
+}
+
+.media-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.media-coming {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #888;
+}
+
+.media-coming-icon {
+  font-size: 44px;
+}
+
+.media-coming-text {
+  font-size: 16px;
+  letter-spacing: 2px;
+}

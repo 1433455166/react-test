@@ -3,6 +3,7 @@ import { HashRouter, Route, Redirect } from "react-router-dom";
 import {
     AppstoreOutlined,
     MailOutlined,
+    PlayCircleOutlined,
     SettingOutlined,
     UpSquareOutlined,
     VerticalLeftOutlined,
@@ -23,6 +24,7 @@ import Table from "./pages/Table/index.js";
 import DataBackground from "./pages/DataBackground/index.js";
 import DataComponents from "./pages/DataComponents/index.js";
 import AITest from "./pages/AITest/index.js";
+import Media from "./pages/Media/index.js";
 import { pageDataSource } from "./pages/DataBackground/dataSource.js";
 import Filter from "./pages/Test/Filter/index.js";
 import Roll from "./pages/Test/Roll/index.js";
@@ -60,6 +62,12 @@ const items = [
         key: router.dataBackground,
         icon: <VerticalLeftOutlined />,
         components: DataBackground
+    },
+    {
+        label: <a href={`#/${router.media}`}>媒体</a>,
+        key: router.media,
+        icon: <PlayCircleOutlined />,
+        components: Media
     },
     {
         label: <a href={`#/${router.aiTest}`}>AI测试</a>,
@@ -176,6 +184,7 @@ function App() {
                         {pageDataSource.filter((pageData) => pageData?.router).map((page) => {
                             return <Route path={`/${router.dataBackground}/${page.router}`} exact component={DataBackground} key={page.router} />
                         })}
+                        <Route path={`/${router.media}`} exact component={Media} />
                         <Route path={`/${router.aiTest}`} exact component={AITest} />
                         {/* 404 页面 */}
                         {/* <Route component={Error} /> */}

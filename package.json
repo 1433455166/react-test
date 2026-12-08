@@ -8,6 +8,7 @@
     "antd": "latest",
     "axios": "^1.5.0",
     "dayjs": "^1.11.13",
+    "hls.js": "^1.7.4",
     "http-proxy-middleware": "^4.2.0",
     "lz-js-tools": "^1.0.2",
     "moment": "^2.29.4",

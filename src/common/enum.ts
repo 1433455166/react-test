@@ -7,5 +7,6 @@ export enum router {
     game = 'game', // 游戏
     table = 'table', // 数据/表格
     dataBackground = 'dataBackground', // 数据后台
+    media = 'media', // 媒体
     aiTest = 'aiTest', // AI测试
 }

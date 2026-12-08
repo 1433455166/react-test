@@ -1,5 +1,6 @@
 // 顶部引入
 import { createProxyMiddleware } from 'http-proxy-middleware';
+import { videoMiddleware } from './videoMiddleware.js';
 
 /* eslint-disable no-unused-vars */
 export const webpack = {
@@ -75,6 +76,9 @@ export const devServer = {
         })
       );
     });
+
+    // 视频代理中间件：/vproxy（通用地址代理，用于直播/解析接口的 m3u8 地址重写）
+    devServer.app.use(videoMiddleware);
 
     return middlewares;
   },
