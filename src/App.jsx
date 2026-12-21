@@ -5,6 +5,7 @@ import {
     MailOutlined,
     PlayCircleOutlined,
     SettingOutlined,
+    ToolOutlined,
     UpSquareOutlined,
     VerticalLeftOutlined,
 } from "@ant-design/icons";
@@ -25,6 +26,7 @@ import DataBackground from "./pages/DataBackground/index.js";
 import DataComponents from "./pages/DataComponents/index.js";
 import AITest from "./pages/AITest/index.js";
 import Media from "./pages/Media/index.js";
+import Tools from "./pages/Tools/index.js";
 import { pageDataSource } from "./pages/DataBackground/dataSource.js";
 import Filter from "./pages/Test/Filter/index.js";
 import Roll from "./pages/Test/Roll/index.js";
@@ -50,6 +52,12 @@ const items = [
         key: router.test,
         icon: <VerticalLeftOutlined />,
         components: UniqueValueTest
+    },
+    {
+        label: <a href={`#/${router.tool}`}>工具</a>,
+        key: router.tool,
+        icon: <ToolOutlined />,
+        components: Tools
     },
     {
         label: <a href={`#/${router.game}`}>游戏</a>,
@@ -172,6 +180,8 @@ function App() {
                         <Route path={`/${router.test}/UniqueValueTest`} exact component={UniqueValueTest} />
                         <Route path={`/${router.test}/novelDataProcessing`} exact component={NovelDataProcessing} />
                         <Route path={`/${router.test}/getLyrics`} exact component={Lyrics} />
+                        <Route path={`/${router.tool}`} exact component={Tools} />
+                        <Route path={`/${router.tool}/:subPage`} exact component={Tools} />
                         <Route path={`/${router.game}`} exact component={Game} />
                         <Route path={`/${router.game}/plane`} exact component={Game} />
                         <Route path={`/${router.game}/bouncyBall`} exact component={Game} />
