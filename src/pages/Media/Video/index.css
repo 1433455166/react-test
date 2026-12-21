@@ -214,6 +214,16 @@
   letter-spacing: 1px;
 }
 
+.line-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #eee;
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .ctrl-name {
   flex: 1;
   font-size: 13px;
@@ -423,6 +433,26 @@
   color: #aaa;
   margin-bottom: 6px;
   font-weight: 600;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.group-title:hover {
+  color: #ddd;
+}
+
+.group-arrow {
+  display: inline-block;
+  margin-right: 4px;
+  font-size: 11px;
+  color: #888;
+  transition: transform 0.2s;
+}
+
+.group-arrow.open {
+  transform: rotate(90deg);
 }
 
 .channel-item {
@@ -444,9 +474,37 @@
 }
 
 .channel-name {
+  flex: 1;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.fav-btn {
+  flex-shrink: 0;
+  margin-left: 8px;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #666;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.fav-btn:hover {
+  color: #e6a23c;
+}
+
+.fav-btn.faved {
+  color: #e6a23c;
+}
+
+.favorite-group .group-title {
+  color: #e6a23c;
 }
 
 /* 解析 */
@@ -510,4 +568,3 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
-

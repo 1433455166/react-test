@@ -62,22 +62,53 @@ export function parseM3u(text) {
     if (line.startsWith('#')) continue
 
     if (extinf) {
-      extinf.url = line
+      extinf.url = line.split('#')[0].trim()
       result.push(extinf)
       extinf = null
       continue
     }
 
-    // 猫影视/TVBox 频道行：频道名,地址
+    // 猫影视/TVBox 频道行：频道名,地址（去掉 #udp://… 之类的组播提示片段）
     const idx = line.indexOf(',')
     if (idx > 0) {
       const name = line.slice(0, idx).trim()
-      const url = line.slice(idx + 1).trim()
+      const url = line.slice(idx + 1).trim().split('#')[0].trim()
       if (url) result.push({ name, url, group: currentGroup, logo: '' })
     }
   }
 
   return result
+}
+
+// 归一化频道名：把「CCTV-1HD」「CCTV1综合」「CCTV1-综合」「东方卫视高清」等不同写法统一成 cctv1 / 东方卫视，便于主源与备用源按名称匹配
+export function normalizeChannelName(name) {
+  const s = String(name || '').trim()
+  if (!s) return ''
+  const cctv = s.match(/^cctv[-—_\s]*(\d+)(\+?)(k)?/i)
+  if (cctv) {
+    return 'cctv' + cctv[1] + (cctv[2] || '') + (cctv[3] ? cctv[3].toLowerCase() : '')
+  }
+  return s
+    .toLowerCase()
+    .replace(/[\s\-—_·]+/g, '')
+    .replace(/(hd|sd|高清|超高清|标清|超清)$/g, '')
+}
+
+// 合并主源与备用源：按归一化频道名给每个主频道附加备用线路，去除与主源重复的地址
+export function mergeChannelSources(primary, backup, maxBackup = 6) {
+  const backupMap = new Map()
+  for (const b of backup || []) {
+    const key = normalizeChannelName(b.name)
+    if (!key || !b.url) continue
+    if (!backupMap.has(key)) backupMap.set(key, [])
+    const list = backupMap.get(key)
+    if (!list.includes(b.url)) list.push(b.url)
+  }
+  return (primary || []).map((ch) => {
+    const key = normalizeChannelName(ch.name)
+    const backups = (backupMap.get(key) || []).filter((u) => u !== ch.url).slice(0, maxBackup)
+    return { ...ch, sources: [ch.url, ...backups] }
+  })
 }
 
 // 文件大小格式化

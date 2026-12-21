@@ -3,6 +3,9 @@
 // 直播源：TVBox 频道列表（标准 m3u 或 猫影视「频道名,地址」格式）
 export const LIVE_SOURCE_URL = 'https://13537.kstore.vip/%E6%9C%BA%E5%93%A5%E5%89%A7%E5%9C%88/lib/zby.txt'
 
+// 备用直播源池：本地静态文件，按频道名为主源提供多条备用线路（多源冗余 + 自动切源）
+export const LIVE_BACKUP_SOURCE_URL = '/data/live-backup.txt'
+
 // 在线解析接口枚举（来自 TVBox 配置的 parses 字段 + 补充的公开解析地址）
 export const parseApis = [
   { name: '通用解析（test.json）', url: 'https://jx.xmflv.com/?url=' },

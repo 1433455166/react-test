@@ -7,6 +7,10 @@ import https from 'node:https';
 // ===== 视频代理 =====
 // 浏览器播放 m3u8/直播源/解析接口时，绕过跨域与混合内容限制。
 const MAX_REDIRECTS = 5;
+// 上游建连/返回响应头超时：超过该时长仍无响应，判定上游卡死
+const REQUEST_TIMEOUT = 15000;
+// 响应体读取空闲超时：下载途中超过该时长无数据，判定上游卡死
+const BODY_IDLE_TIMEOUT = 30000;
 
 function videoProxyUrl(u, baseUrl) {
   let abs;
@@ -74,6 +78,11 @@ function requestOnce(target, req, res, redirectCount) {
       return;
     }
 
+    // 响应体读取空闲超时：上游下载途中长时间无数据（连接被挂起），主动断开，避免请求永久 pending
+    proxyRes.setTimeout(BODY_IDLE_TIMEOUT, () => {
+      proxyRes.destroy(new Error('上游响应体超时'));
+    });
+
     if (isM3u8) {
       const chunks = [];
       proxyRes.on('data', (c) => chunks.push(c));
@@ -87,6 +96,15 @@ function requestOnce(target, req, res, redirectCount) {
         res.writeHead(status, outHeaders);
         res.end(rewriteM3u8(body, target));
       });
+      proxyRes.on('error', () => {
+        // m3u8 下载途中上游出错：未发头则返回 502，已发头则直接断开，避免 unhandled error 崩溃
+        if (!res.headersSent) {
+          res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end('代理响应读取失败');
+        } else {
+          res.destroy();
+        }
+      });
     } else {
       const outHeaders = { ...proxyRes.headers };
       delete outHeaders['transfer-encoding'];
@@ -97,11 +115,23 @@ function requestOnce(target, req, res, redirectCount) {
         delete outHeaders['content-length'];
       }
       res.writeHead(status, outHeaders);
+      // 上游响应流中途出错时终止客户端连接，避免未处理的 error 事件导致进程崩溃
+      proxyRes.on('error', () => res.destroy());
       proxyRes.pipe(res);
     }
   });
 
+  // 建连/响应头超时：上游不响应时主动终止，避免浏览器请求永久 pending
+  proxyReq.setTimeout(REQUEST_TIMEOUT, () => {
+    proxyReq.destroy(new Error('上游响应超时'));
+  });
+
   proxyReq.on('error', (err) => {
+    // 响应头已发送（上游在传输中途断开/出错），无法再返回 502，直接终止连接
+    if (res.headersSent) {
+      res.destroy();
+      return;
+    }
     res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('代理请求失败：' + (err.message || err.code || ''));
   });

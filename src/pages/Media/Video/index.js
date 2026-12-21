@@ -1,11 +1,13 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { message } from "antd";
 import VideoPlayer from "./VideoPlayer";
-import { LIVE_SOURCE_URL, parseApis, tabs } from "./constants";
+import { LIVE_SOURCE_URL, LIVE_BACKUP_SOURCE_URL, parseApis, tabs } from "./constants";
 import {
   proxyUrl,
   resolveUrl,
   parseM3u,
+  mergeChannelSources,
+  normalizeChannelName,
   formatSize,
   formatDuration,
   probeVideo,
@@ -20,6 +22,11 @@ function isVideoFile(file) {
   const ext = (file.name.split('.').pop() || '').toLowerCase();
   return !NON_VIDEO_EXTS.includes(ext);
 }
+
+// 常用频道：存归一化频道名（CCTV-6HD / CCTV6 / CCTV-6高清 都会归一为 cctv6），刷新后不丢
+const FAVORITES_KEY = 'live-favorites';
+// 默认常用项：直播频道 CCTV-6HD
+const DEFAULT_FAVORITES = ['cctv6'];
 
 // ---- IndexedDB 持久化：把视频文件(Blob) + 元信息落盘，刷新后直接重建播放地址 ----
 const VIDEO_DB = 'us-video-db';
@@ -65,6 +72,19 @@ const Video = () => {
   const [parseInput, setParseInput] = useState('');
   const [parseLoading, setParseLoading] = useState(false);
 
+  // 分类折叠状态：分组名 -> 是否折叠（默认全部展开）
+  const [collapsedGroups, setCollapsedGroups] = useState({});
+  // 常用频道列表（存归一化名），首次进入带默认项 CCTV-6HD
+  const [favorites, setFavorites] = useState(() => {
+    try {
+      const saved = localStorage.getItem(FAVORITES_KEY);
+      if (saved !== null) return JSON.parse(saved);
+    } catch (e) {
+      // ignore
+    }
+    return DEFAULT_FAVORITES;
+  });
+
   const liveGroups = (() => {
     const map = new Map();
     for (const c of channels) {
@@ -74,6 +94,20 @@ const Video = () => {
     }
     return Array.from(map.entries()).map(([name, list]) => ({ name, list }));
   })();
+
+  // 常用频道：按归一化名从已加载频道中筛出（CCTV-6HD / CCTV6 / CCTV-6高清 均可命中）
+  const favoriteChannels = channels.filter((c) => favorites.includes(normalizeChannelName(c.name)));
+
+  const isFavorite = (ch) => favorites.includes(normalizeChannelName(ch.name));
+
+  const toggleFavorite = (name) => {
+    const key = normalizeChannelName(name);
+    setFavorites((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  };
+
+  const toggleGroup = (name) => {
+    setCollapsedGroups((prev) => ({ ...prev, [name]: !prev[name] }));
+  };
 
   // 当前列表内视频大小合计（即已占用 IndexedDB 的空间，删除列表项即释放）
   const localTotalSize = videos.reduce((sum, v) => sum + (v.size || 0), 0);
@@ -250,12 +284,24 @@ const Video = () => {
     setLiveLoading(true);
     setLiveError('');
     try {
-      const res = await fetch(proxyUrl(LIVE_SOURCE_URL));
+      const [res, backupRes] = await Promise.all([
+        fetch(proxyUrl(LIVE_SOURCE_URL)),
+        fetch(LIVE_BACKUP_SOURCE_URL),
+      ]);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const text = await res.text();
       const list = parseM3u(text);
-      setChannels(list);
-      if (!list.length) setLiveError('未解析到频道');
+
+      // 备用源池加载失败不阻断主源展示，仅做多源冗余增强
+      let backupList = [];
+      if (backupRes.ok) {
+        const backupText = await backupRes.text();
+        backupList = parseM3u(backupText);
+      }
+
+      const merged = mergeChannelSources(list, backupList);
+      setChannels(merged);
+      if (!merged.length) setLiveError('未解析到频道');
     } catch (e) {
       setLiveError('频道列表加载失败：' + (e.message || ''));
     } finally {
@@ -268,7 +314,9 @@ const Video = () => {
     setCurrentIndex(-1);
 
     if (/\.m3u8($|\?)/i.test(ch.url)) {
-      playerRef.current?.play({ url: proxyUrl(ch.url), name: ch.name, kind: 'm3u8', live: true });
+      // 主源 + 备用源一并交给播放器，播放器负责自动切源/去广告
+      const rawSources = (ch.sources && ch.sources.length ? ch.sources : [ch.url]).map((u) => proxyUrl(u));
+      playerRef.current?.play({ url: rawSources[0], name: ch.name, kind: 'm3u8', live: true, sources: rawSources });
       return;
     }
 
@@ -350,6 +398,15 @@ const Video = () => {
     loadChannels();
   }, []);
 
+  // 常用频道持久化到 localStorage，刷新后保留
+  useEffect(() => {
+    try {
+      localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites));
+    } catch (e) {
+      // ignore
+    }
+  }, [favorites]);
+
   useEffect(() => {
     videosRef.current = videos;
   });
@@ -363,6 +420,27 @@ const Video = () => {
       });
     };
   }, []);
+
+  // 渲染单个频道条目（含「常用」星标按钮）
+  const renderChannelItem = (c) => (
+    <div
+      key={c.url}
+      className={`channel-item${activeChannelUrl === c.url ? ' active' : ''}`}
+      onClick={() => playChannel(c)}
+    >
+      <span className="channel-name">{c.name}</span>
+      <button
+        className={`fav-btn${isFavorite(c) ? ' faved' : ''}`}
+        aria-label={isFavorite(c) ? '取消常用' : '设为常用'}
+        onClick={(e) => {
+          e.stopPropagation();
+          toggleFavorite(c.name);
+        }}
+      >
+        {isFavorite(c) ? '★' : '☆'}
+      </button>
+    </div>
+  );
 
   return (
     <div className="video-page">
@@ -456,18 +534,22 @@ const Video = () => {
               <div className="hint">暂无频道</div>
             ) : (
               <div className="channel-list">
+                {favoriteChannels.length > 0 && (
+                  <div className="channel-group favorite-group">
+                    <div className="group-title" onClick={() => toggleGroup('常用')}>
+                      <span className={`group-arrow${collapsedGroups['常用'] ? '' : ' open'}`}>▸</span>
+                      常用（{favoriteChannels.length}）
+                    </div>
+                    {!collapsedGroups['常用'] && favoriteChannels.map(renderChannelItem)}
+                  </div>
+                )}
                 {liveGroups.map((g) => (
                   <div key={g.name} className="channel-group">
-                    <div className="group-title">{g.name}（{g.list.length}）</div>
-                    {g.list.map((c) => (
-                      <div
-                        key={c.url}
-                        className={`channel-item${activeChannelUrl === c.url ? ' active' : ''}`}
-                        onClick={() => playChannel(c)}
-                      >
-                        <span className="channel-name">{c.name}</span>
-                      </div>
-                    ))}
+                    <div className="group-title" onClick={() => toggleGroup(g.name)}>
+                      <span className={`group-arrow${collapsedGroups[g.name] ? '' : ' open'}`}>▸</span>
+                      {g.name}（{g.list.length}）
+                    </div>
+                    {!collapsedGroups[g.name] && g.list.map(renderChannelItem)}
                   </div>
                 ))}
               </div>
