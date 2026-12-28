@@ -62,11 +62,11 @@ const Meowdoku2 = () => {
   const placedCount = useMemo(() => {
     if (!board) return 0;
     let c = 0;
-    for (let r = 0; r < N; r++)
-      for (let col = 0; col < N; col++)
+    for (let r = 0; r < board.length; r++)
+      for (let col = 0; col < board[r].length; col++)
         if (board[r][col]) c++;
     return c;
-  }, [board, N]);
+  }, [board]);
 
   const CELL_SIZE = useMemo(() => {
     if (N <= 7) return 52;
@@ -145,6 +145,7 @@ const Meowdoku2 = () => {
   };
 
   if (!board || !cellRegion.length || !level) return null;
+  if (board.length !== N || !board[0] || board[0].length !== N) return null;
 
   const boardPx = CELL_SIZE * N + (N - 1);
 

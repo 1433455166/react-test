@@ -20,11 +20,25 @@ export const MessageBubble = ({
 }) => {
   const isUser = item.type === "user";
 
-  const handleCopy = (text) => {
-    navigator.clipboard.writeText(text).then(
-      () => message.success("已复制"),
-      () => message.error("复制失败")
-    );
+  const handleCopy = async (text) => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(textarea);
+        if (!ok) throw new Error("copy failed");
+      }
+      message.success("已复制");
+    } catch (e) {
+      message.error("复制失败");
+    }
   };
 
   const handleDownload = (url, index) => {
