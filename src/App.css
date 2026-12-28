@@ -1,13 +1,19 @@
+body {
+    background: #000;
+    color: rgba(255, 255, 255, 0.85);
+}
+
 .app-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     width: 100%;
-    background: #FFF;
+    background: #141414;
     position: fixed;
     top: 0;
     left: 0;
     z-index: 1;
+    border-bottom: 1px solid #303030;
 }
 
 .app-content {
@@ -16,10 +22,10 @@
 }
 
 .app-footer {
-  border-top: 1px solid #333;
+  border-top: 1px solid #303030;
   display: flex;
-  color: #123;
-  background: #FFF;
+  color: #999;
+  background: #141414;
   width: 100%;
   justify-content: center;
   position: fixed;

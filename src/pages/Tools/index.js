@@ -34,6 +34,7 @@ function Tools() {
         <div className="tools">
             <div className="tools-left">
                 <Menu
+                    theme="dark"
                     mode="inline"
                     selectedKeys={[current]}
                     onClick={handleMenuClick}

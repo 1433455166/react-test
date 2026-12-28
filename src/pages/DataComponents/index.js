@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from "react";
 import { Menu } from "antd";
-import { MailOutlined, AppstoreOutlined, UpSquareOutlined, VerticalLeftOutlined } from "@ant-design/icons";
+import { MailOutlined, AppstoreOutlined, UpSquareOutlined, VerticalLeftOutlined, TrophyOutlined } from "@ant-design/icons";
 import TodoList from "../TodoList";
 import TodoListTwo from "../TodoListTwo";
 import Other from "../Other";
 import Table from "../Table";
+import LotteryData from "../LotteryData";
 import "./index.css";
 
 const menuItems = [
@@ -12,6 +13,7 @@ const menuItems = [
     { key: "todoListTwo", label: "列表2.0", icon: <AppstoreOutlined /> },
     { key: "other", label: "展开收起", icon: <UpSquareOutlined /> },
     { key: "table", label: "数据/表格", icon: <VerticalLeftOutlined /> },
+    { key: "lotteryData", label: "彩票数据", icon: <TrophyOutlined /> },
 ];
 
 const pageComponents = {
@@ -19,6 +21,7 @@ const pageComponents = {
     todoListTwo: TodoListTwo,
     other: Other,
     table: Table,
+    lotteryData: LotteryData,
 };
 
 function DataComponents() {
@@ -43,6 +46,7 @@ function DataComponents() {
         <div className="data-components">
             <div className="data-components-left">
                 <Menu
+                    theme="dark"
                     mode="inline"
                     selectedKeys={[current]}
                     onClick={handleMenuClick}

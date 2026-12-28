@@ -1,0 +1,36 @@
+.lottery-ball {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.lottery-ball-red {
+    background: #e23a3a;
+}
+
+.lottery-ball-blue {
+    background: #2f6bff;
+}
+
+.lottery-detail {
+    padding: 4px 0;
+}
+
+.lottery-detail-item {
+    display: flex;
+    margin-bottom: 8px;
+    font-size: 13px;
+}
+
+.lottery-detail-label {
+    flex-shrink: 0;
+    margin-right: 8px;
+    color: #999;
+}

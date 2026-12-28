@@ -9,7 +9,7 @@ import {
     UpSquareOutlined,
     VerticalLeftOutlined,
 } from "@ant-design/icons";
-import { Menu } from "antd";
+import { Menu, ConfigProvider, theme } from "antd";
 import { Provider } from 'react-redux';  
 import store from './store.js';  
 // import { amountConversion } from "lz-js-tools";
@@ -155,9 +155,11 @@ function App() {
     //   console.log(/js工具包测试/, { money: amountConversion(1000000.0) });
     return (
         <Provider store={store}>
+            <ConfigProvider theme={{ algorithm: theme.darkAlgorithm }}>
             <div className="app">
                 <div className="app-header">
                     <Menu
+                        theme="dark"
                         onClick={onClick}
                         selectedKeys={[current]}
                         mode="horizontal"
@@ -218,6 +220,7 @@ function App() {
                     {/* <ScrollTips wrapStyle={{ maxWidth: 150 }}>あ绝对是把搅拌好あ absolutely把搅拌好あ absolutely把搅拌好あ absolutely把搅拌好あ absolutely把搅拌好あ absolutely把搅拌好あ absolutely把搅拌好あ absolutely把搅拌好あ absolutely把搅拌好あ absolutely把搅拌好あ absolutely把搅拌好あ absolutely把搅拌好あ absolutely把搅拌好</ScrollTips> */}
                 </div>
             </div>
+            </ConfigProvider>
         </Provider>
     );
 }
